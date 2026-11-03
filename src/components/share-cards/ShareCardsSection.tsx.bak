@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { checkShareCardsModuleActive } from "@/actions/share-cards-module";
 import { getBusinessShareCards, archiveShareCard } from "@/actions/share-cards-actions";
 import { ShareCardModal } from "./ShareCardModal";
+import { QrDownloadMenu } from "./QrDownloadMenu";
 import { SHARE_CARDS_MODULE } from "@/constants/share-cards";
 import type { ShareCard } from "@/models/share-card";
 
@@ -130,14 +131,7 @@ export function ShareCardsSection({ businessId, baseUrl, cardsProp }: ShareCards
             <div id="qr-directorio-fijo" className="bg-white p-2 rounded-xl border">
               <QRCode value={directoryUrl} size={100} level="M" />
             </div>
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              className="h-7 text-[10px] font-black uppercase text-muted-foreground hover:text-primary"
-              onClick={() => handleDownloadQR("qr-directorio-fijo", "QR_Directorio_Markix")}
-            >
-              <Download className="mr-1.5 h-3 w-3" /> Descargar PNG
-            </Button>
+            <QrDownloadMenu url={directoryUrl} channelName="directorio-markix" />
           </CardContent>
           <CardFooter className="p-4 pt-0">
             <div className="relative w-full">
@@ -190,14 +184,7 @@ export function ShareCardsSection({ businessId, baseUrl, cardsProp }: ShareCards
                 <div id={`qr-custom-${card.id}`} className="bg-white p-2 rounded-xl border">
                   <QRCode value={cardUrl} size={100} level="M" />
                 </div>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="h-7 text-[10px] font-black uppercase text-muted-foreground hover:text-primary"
-                  onClick={() => handleDownloadQR(`qr-custom-${card.id}`, `QR_${card.ref}`)}
-                >
-                  <Download className="mr-1.5 h-3 w-3" /> Descargar PNG
-                </Button>
+                <QrDownloadMenu url={cardUrl} channelName={card.ref} />
               </CardContent>
               <CardFooter className="p-4 pt-0">
                 <div className="relative w-full">

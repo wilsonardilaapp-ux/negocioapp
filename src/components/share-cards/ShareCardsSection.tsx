@@ -12,6 +12,7 @@ import { checkShareCardsModuleActive } from "@/actions/share-cards-module";
 import { getBusinessShareCards, archiveShareCard } from "@/actions/share-cards-actions";
 import { ShareCardModal } from "./ShareCardModal";
 import { QrDownloadMenu } from "./QrDownloadMenu";
+import { PdfQrModal } from "./PdfQrModal";
 import { SHARE_CARDS_MODULE } from "@/constants/share-cards";
 import type { ShareCard } from "@/models/share-card";
 
@@ -23,6 +24,7 @@ interface ShareCardsSectionProps {
 
 export function ShareCardsSection({ businessId, baseUrl, cardsProp }: ShareCardsSectionProps) {
   const { toast } = useToast();
+  const [pdfTarget, setPdfTarget] = useState<{ url: string; name: string } | null>(null);
   const [isActive, setIsActive] = useState(false);
   const [limit, setLimit] = useState<number>(SHARE_CARDS_MODULE.DEFAULT_LIMIT);
   const [cards, setCards] = useState<ShareCard[]>([]);
@@ -131,7 +133,18 @@ export function ShareCardsSection({ businessId, baseUrl, cardsProp }: ShareCards
             <div id="qr-directorio-fijo" className="bg-white p-2 rounded-xl border">
               <QRCode value={directoryUrl} size={100} level="M" />
             </div>
-            <QrDownloadMenu url={directoryUrl} channelName="directorio-markix" />
+            <div className="flex items-center gap-1.5 justify-center flex-wrap">
+              <QrDownloadMenu url={directoryUrl} channelName="directorio-markix" />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setPdfTarget({ url: directoryUrl, name: "Directorio Markix" })}
+                className="h-7 text-[10px] font-black uppercase text-muted-foreground hover:text-primary gap-1 px-2"
+              >
+                <Download className="h-3 w-3" />
+                <span>PDF QR</span>
+              </Button>
+            </div>
           </CardContent>
           <CardFooter className="p-4 pt-0">
             <div className="relative w-full">
@@ -184,7 +197,18 @@ export function ShareCardsSection({ businessId, baseUrl, cardsProp }: ShareCards
                 <div id={`qr-custom-${card.id}`} className="bg-white p-2 rounded-xl border">
                   <QRCode value={cardUrl} size={100} level="M" />
                 </div>
-                <QrDownloadMenu url={cardUrl} channelName={card.ref} />
+                <div className="flex items-center gap-1.5 justify-center flex-wrap">
+                  <QrDownloadMenu url={cardUrl} channelName={card.ref} />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPdfTarget({ url: cardUrl, name: card.name || card.ref })}
+                    className="h-7 text-[10px] font-black uppercase text-muted-foreground hover:text-primary gap-1 px-2"
+                  >
+                    <Download className="h-3 w-3" />
+                    <span>PDF QR</span>
+                  </Button>
+                </div>
               </CardContent>
               <CardFooter className="p-4 pt-0">
                 <div className="relative w-full">
@@ -210,6 +234,12 @@ export function ShareCardsSection({ businessId, baseUrl, cardsProp }: ShareCards
         businessId={businessId}
         cardToEdit={cardToEdit}
         onSuccess={loadModuleAndCards}
+      />
+      <PdfQrModal
+        isOpen={!!pdfTarget}
+        onClose={() => setPdfTarget(null)}
+        url={pdfTarget?.url || ''}
+        cardName={pdfTarget?.name || ''}
       />
     </section>
   );

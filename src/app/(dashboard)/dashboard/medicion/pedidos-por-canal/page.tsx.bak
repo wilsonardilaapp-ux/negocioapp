@@ -82,6 +82,60 @@ const chartConfig = {
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#6366f1", "#ec4899", "#14b8a6", "#8b5cf6", "#f97316", "#06b6d4", "#84cc16", "#e11d48", "#64748b", "#0284c7", "#d97706", "#4f46e5"];
 
+// Función centralizada para resolver nombre, color y key del canal
+function resolveChannelInfo(
+  rawOrigin: string | null | undefined, 
+  cards: ShareCard[] = []
+): { label: string; color: string; key: string } {
+  const clean = (rawOrigin || '').toLowerCase().trim();
+
+  // 1. Búsqueda en tarjetas personalizadas (activas y archivadas)
+  const matchingCard = cards.find(c => (c.ref || '').toLowerCase().trim() === clean);
+  if (matchingCard) {
+    return {
+      label: matchingCard.isArchived ? `${matchingCard.name.toUpperCase()} (ARCHIVADO)` : matchingCard.name.toUpperCase(),
+      color: '#8b5cf6',
+      key: matchingCard.ref.toLowerCase()
+    };
+  }
+
+  // 2. Canales del sistema oficiales
+  const BASE_MAP: Record<string, { label: string; color: string; key: string }> = {
+    import_manual: { label: 'IMPORT MANUAL', color: '#3b82f6', key: 'import_manual' },
+    terminal_pos: { label: 'TERMINAL POS', color: '#3b82f6', key: 'presencial' },
+    web: { label: 'CATÁLOGO WEB', color: '#10b981', key: 'web' },
+    catalogo_web: { label: 'CATÁLOGO WEB', color: '#10b981', key: 'web' },
+    whatsapp: { label: 'WHATSAPP', color: '#22c55e', key: 'whatsapp' },
+    whatsapp_link: { label: 'WHATSAPP', color: '#22c55e', key: 'whatsapp' },
+    landing: { label: 'LANDING PAGE', color: '#6366f1', key: 'landing' },
+    redes: { label: 'REDES SOCIALES', color: '#ec4899', key: 'redes' },
+    redes_sociales: { label: 'REDES SOCIALES', color: '#ec4899', key: 'redes' },
+    instagram: { label: 'INSTAGRAM', color: '#ec4899', key: 'redes' },
+    facebook: { label: 'FACEBOOK', color: '#1877f2', key: 'redes' },
+    qr: { label: 'QR GENERAL', color: '#f59e0b', key: 'qr' },
+    blog: { label: 'BLOG', color: '#a855f7', key: 'blog' },
+    directorio: { label: 'DIRECTORIO DE MARKIX', color: '#14b8a6', key: 'directorio' },
+    presencial: { label: 'VENTA PRESENCIAL', color: '#3b82f6', key: 'presencial' },
+    online: { label: 'CATÁLOGO WEB', color: '#10b981', key: 'web' }
+  };
+
+  if (BASE_MAP[clean]) {
+    return BASE_MAP[clean];
+  }
+
+  // Si viene con prefijo mesa-
+  if (clean.startsWith('mesa')) {
+    return { label: clean.toUpperCase().replace('-', ' '), color: '#f59e0b', key: 'qr' };
+  }
+
+  // Fallback seguro sin celdas vacías
+  return {
+    label: clean ? clean.toUpperCase().replace(/_/g, ' ') : 'ONLINE',
+    color: '#64748b',
+    key: clean || 'online'
+  };
+}
+
 export default function PedidosPorCanalPage() {
   const { user, profile } = useUser();
   const firestore = useFirestore();
@@ -309,59 +363,7 @@ export default function PedidosPorCanalPage() {
   };
 
   
-  // Helper centralizado para resolver nombre, color y key del canal
-  const resolveChannelInfo = (
-    rawOrigin: string | null | undefined, 
-    cards: ShareCard[] = []
-  ): { label: string; color: string; key: string } => {
-    const clean = (rawOrigin || '').toLowerCase().trim();
-
-    // 1. Búsqueda en tarjetas personalizadas (activas y archivadas)
-    const matchingCard = cards.find(c => (c.ref || '').toLowerCase().trim() === clean);
-    if (matchingCard) {
-      return {
-        label: matchingCard.isArchived ? `${matchingCard.name.toUpperCase()} (ARCHIVADO)` : matchingCard.name.toUpperCase(),
-        color: '#8b5cf6', // Color distintivo para campañas personalizadas
-        key: matchingCard.ref.toLowerCase()
-      };
-    }
-
-    // 2. Canales del sistema oficiales
-    const BASE_MAP: Record<string, { label: string; color: string; key: string }> = {
-      import_manual: { label: 'IMPORT MANUAL', color: '#3b82f6', key: 'import_manual' },
-      terminal_pos: { label: 'TERMINAL POS', color: '#3b82f6', key: 'presencial' },
-      web: { label: 'CATÁLOGO WEB', color: '#10b981', key: 'web' },
-      catalogo_web: { label: 'CATÁLOGO WEB', color: '#10b981', key: 'web' },
-      whatsapp: { label: 'WHATSAPP', color: '#22c55e', key: 'whatsapp' },
-      whatsapp_link: { label: 'WHATSAPP', color: '#22c55e', key: 'whatsapp' },
-      landing: { label: 'LANDING PAGE', color: '#6366f1', key: 'landing' },
-      redes: { label: 'REDES SOCIALES', color: '#ec4899', key: 'redes' },
-      redes_sociales: { label: 'REDES SOCIALES', color: '#ec4899', key: 'redes' },
-      instagram: { label: 'INSTAGRAM', color: '#ec4899', key: 'redes' },
-      facebook: { label: 'FACEBOOK', color: '#1877f2', key: 'redes' },
-      qr: { label: 'QR GENERAL', color: '#f59e0b', key: 'qr' },
-      blog: { label: 'BLOG', color: '#a855f7', key: 'blog' },
-      directorio: { label: 'DIRECTORIO DE MARKIX', color: '#14b8a6', key: 'directorio' },
-      presencial: { label: 'VENTA PRESENCIAL', color: '#3b82f6', key: 'presencial' },
-      online: { label: 'CATÁLOGO WEB', color: '#10b981', key: 'web' }
-    };
-
-    if (BASE_MAP[clean]) {
-      return BASE_MAP[clean];
-    }
-
-    // Si viene con prefijo mesa-
-    if (clean.startsWith('mesa')) {
-      return { label: clean.toUpperCase().replace('-', ' '), color: '#f59e0b', key: 'qr' };
-    }
-
-    // Fallback seguro sin celdas vacías
-    return {
-      label: clean ? clean.toUpperCase().replace(/_/g, ' ') : 'ONLINE',
-      color: '#64748b',
-      key: clean || 'online'
-    };
-  };
+  
 
   const formatCurrency = (val: number) => 
     new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(val);
