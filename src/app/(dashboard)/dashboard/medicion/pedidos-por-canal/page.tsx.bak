@@ -65,6 +65,7 @@ import html2canvas from "html2canvas";
 import { cn, normalizePhoneNumber } from "@/lib/utils";
 import { ShareCardsSection } from "@/components/share-cards/ShareCardsSection";
 import { QrDownloadMenu } from "@/components/share-cards/QrDownloadMenu";
+import { PdfQrModal } from "@/components/share-cards/PdfQrModal";
 import { getBusinessShareCards } from "@/actions/share-cards-actions";
 import type { ShareCard } from "@/models/share-card";
 
@@ -140,6 +141,7 @@ export default function PedidosPorCanalPage() {
   const { user, profile } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const [pdfTarget, setPdfTarget] = useState<{ url: string; name: string } | null>(null);
   
   const [channelShares, setChannelShares] = useState<ChannelShare[]>([]);
   const [customShareCards, setCustomShareCards] = useState<ShareCard[]>([]);
@@ -615,7 +617,18 @@ export default function PedidosPorCanalPage() {
                             <div id={`qr-${chan.id}`} className="bg-white p-2 rounded-xl border group-hover:scale-105 transition-transform duration-500">
                                 <QRCode value={trackedUrl} size={100} level="M" />
                             </div>
-                            <QrDownloadMenu url={trackedUrl} channelName={chan.id} />
+                            <div className="flex items-center gap-1.5 justify-center flex-wrap">
+                                <QrDownloadMenu url={trackedUrl} channelName={chan.id} />
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setPdfTarget({ url: trackedUrl, name: chan.label })}
+                                    className="h-7 text-[10px] font-black uppercase text-muted-foreground hover:text-primary gap-1 px-2"
+                                >
+                                    <Download className="h-3 w-3" />
+                                    <span>PDF QR</span>
+                                </Button>
+                            </div>
                         </CardContent>
                         <CardFooter className="p-4 pt-0">
                             <div className="relative w-full">
@@ -775,6 +788,12 @@ export default function PedidosPorCanalPage() {
         isOpen={isDetailOpen}
         onClose={() => setIsDetailOpen(false)}
         businessType={businessType}
+      />
+      <PdfQrModal
+        isOpen={!!pdfTarget}
+        onClose={() => setPdfTarget(null)}
+        url={pdfTarget?.url || ''}
+        cardName={pdfTarget?.name || ''}
       />
     </div>
   );

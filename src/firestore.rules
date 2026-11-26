@@ -169,9 +169,14 @@ service cloud.firestore {
         allow create: if isSuperAdmin() || isBusinessMember(businessId);
       }
       
-      // Bloque aditivo para rastreo de eventos
+      // Bloque aditivo para rastreo de eventos (lectura/edición privada; creación pública validada)
       match /tracking_events/{eventId} {
-        allow read, write: if isSuperAdmin() || isBusinessMember(businessId);
+        allow read, update, delete: if isSuperAdmin() || isBusinessMember(businessId);
+        allow create: if isSuperAdmin() || isBusinessMember(businessId) || (
+          request.resource.data.businessId == businessId &&
+          request.resource.data.source is string &&
+          request.resource.data.channel is string
+        );
       }
 
       // --- MÓDULO DE RESEÑAS Y FIDELIZACIÓN ---

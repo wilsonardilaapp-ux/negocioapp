@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, getDoc, collectionGroup, query, where, getDocs, limit, collection } from 'firebase/firestore';
@@ -32,6 +32,7 @@ import { promotionService } from '@/services/promotion-service';
 import { couponService } from '@/services/coupon-service';
 import { useSubscription } from '@/hooks/useSubscription';
 import { saveAttribution } from '@/lib/tracking/attribution';
+import { registerCatalogVisit } from '@/lib/tracking/catalog-visit';
 import { validateAndResolveRef } from '@/actions/share-cards-actions';
 import { getSocialProofMetrics } from '@/actions/social-proof-actions';
 import type { SocialProofCatalogMetrics } from '@/models/social-proof';
@@ -103,10 +104,20 @@ function CatalogPageContent({ params }: CatalogPageProps) {
     
     // Captura de origen de la URL (ej. ?ref=qr)
     const orderOrigin = useMemo(() => {
-        return searchParams.get('ref') || 'web';
+        const raw = searchParams.get('ref');
+        if (!raw) return 'web';
+        const clean = raw
+            .trim()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/\s+/g, '-')
+            .replace(/[^a-z0-9-]/g, '');
+        return clean || 'web';
     }, [searchParams]);
 
-    const isMesaChannel = orderOrigin === 'qr' || orderOrigin === 'mesa';
+    const isMesaChannel = orderOrigin === 'qr' || orderOrigin === 'mesa' || orderOrigin.startsWith('mesa-');
+    const trackedVisitRef = useRef<string | null>(null);
     const activeCanal = isMesaChannel ? 'mesa' : 'domicilio';
 
     const pricingContext: PricingContext = useMemo(() => {
@@ -121,16 +132,59 @@ function CatalogPageContent({ params }: CatalogPageProps) {
         };
     }, [pageData.business, pageData.planConfig, activeCanal]);
 
-    // --- PERSISTENCIA DE ATRIBUCIÓN (ADITIVO) ---
+    // --- PERSISTENCIA DE ATRIBUCIÓN Y REGISTRO DE VISITA (ADITIVO) ---
     useEffect(() => {
         const rawRef = searchParams.get('ref');
-        if (rawRef) {
-            const bId = pageData.resolvedBusinessId || (params as any)?.businessId;
-            validateAndResolveRef(bId, rawRef)
-                .then(resolved => saveAttribution(resolved))
-                .catch(() => saveAttribution('web'));
+        if (!rawRef) return;
+
+        const cleanLocal = rawRef
+            .trim()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/\s+/g, '-')
+            .replace(/[^a-z0-9-]/g, '');
+
+        if (!cleanLocal) return;
+
+        const BASE_LOCAL_CHANNELS = ['web', 'whatsapp', 'redes', 'landing', 'qr', 'blog'];
+        const isBaseOrMesa = BASE_LOCAL_CHANNELS.includes(cleanLocal) || cleanLocal === 'mesa' || cleanLocal.startsWith('mesa-');
+
+        if (isBaseOrMesa) {
+            saveAttribution(cleanLocal);
+            if (firestore && pageData.resolvedBusinessId) {
+                const visitKey = `${pageData.resolvedBusinessId}:${cleanLocal}`;
+                if (trackedVisitRef.current !== visitKey) {
+                    trackedVisitRef.current = visitKey;
+                    registerCatalogVisit(firestore, pageData.resolvedBusinessId, cleanLocal);
+                }
+            }
+            return;
         }
-    }, [searchParams, pageData.resolvedBusinessId]);
+
+        if (!pageData.resolvedBusinessId) return;
+
+        let cancelled = false;
+        validateAndResolveRef(pageData.resolvedBusinessId, rawRef)
+            .then((resolved) => {
+                if (cancelled) return;
+                saveAttribution(resolved);
+                if (firestore && pageData.resolvedBusinessId) {
+                    const visitKey = `${pageData.resolvedBusinessId}:${resolved}`;
+                    if (trackedVisitRef.current !== visitKey) {
+                        trackedVisitRef.current = visitKey;
+                        registerCatalogVisit(firestore, pageData.resolvedBusinessId, resolved);
+                    }
+                }
+            })
+            .catch(() => {
+                // No sobrescribir atribución válida ni registrar visita inválida ante fallo de red
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [searchParams, pageData.resolvedBusinessId, firestore]);
 
     // Estado para la sesión de fidelización del cliente
     const [loyaltySession, setLoyaltySession] = useState<{ balance: number; whatsapp: string } | null>(null);

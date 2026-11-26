@@ -177,6 +177,16 @@ export default function PedidosPorCanalPage() {
   const { data: rawRealtimeCards } = useCollection<ShareCard>(shareCardsQuery);
   const activeCustomCards = useMemo(() => rawRealtimeCards || [], [rawRealtimeCards]);
 
+  // Suscripción reactiva en tiempo real a visitas del catálogo (?ref=...)
+  const catalogVisitsQuery = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return query(
+      collection(firestore, `businesses/${user.uid}/tracking_events`),
+      where('eventType', '==', 'visit')
+    );
+  }, [user, firestore]);
+  const { data: catalogVisits } = useCollection<TrackingEvent>(catalogVisitsQuery);
+
   useEffect(() => {
     if (!user?.uid) return;
 
@@ -245,6 +255,17 @@ export default function PedidosPorCanalPage() {
       directorio: 0
     };
 
+    const visitCounts: Record<string, number> = {
+      import_manual: 0,
+      web: 0,
+      whatsapp: 0,
+      landing: 0,
+      redes: 0,
+      qr: 0,
+      blog: 0,
+      directorio: 0
+    };
+
     const channelDisplayNames: Record<string, string> = { ...baseChannelNames };
 
     // 2. Incorporar tarjetas personalizadas activas con 0 ped. iniciales
@@ -285,22 +306,43 @@ export default function PedidosPorCanalPage() {
       });
     }
 
+    // 3b. Contabilizar visitas detectadas por tracking (?ref=...) sin alterar pedidos reales
+    if (catalogVisits && catalogVisits.length > 0) {
+      catalogVisits.forEach(v => {
+        const rawSource = (v.source || 'web').toLowerCase().trim();
+        const resolved = resolveChannelInfo(rawSource, activeCustomCards);
+        const targetKey = counts.hasOwnProperty(rawSource)
+          ? rawSource
+          : (counts.hasOwnProperty(resolved.key) ? resolved.key : rawSource);
+
+        if (!counts.hasOwnProperty(targetKey)) {
+          counts[targetKey] = 0;
+          channelDisplayNames[targetKey] = resolved.label;
+        }
+        visitCounts[targetKey] = (visitCounts[targetKey] || 0) + 1;
+      });
+    }
+
     // 4. Transformar a lista de métricas asignando color único por canal
     const list = Object.entries(counts)
       .map(([key, count], index) => {
+        const visits = visitCounts[key] || 0;
+        const conversion = visits > 0 ? (count / visits) * 100 : 0;
         const color = COLORS[index % COLORS.length];
         return {
           id: key,
           name: channelDisplayNames[key] || key.toUpperCase().replace('_', ' '),
           count,
+          visits,
+          conversion,
           percentage: total > 0 ? (count / total) * 100 : 0,
           color
         };
       })
-      .sort((a, b) => b.count - a.count);
+      .sort((a, b) => (b.count - a.count) || (b.visits - a.visits));
 
     return list;
-  }, [allOrders, activeCustomCards]);
+  }, [allOrders, activeCustomCards, catalogVisits]);
 
   const ordersMap = useMemo(() => {
     const map = new Map<string, Order>();
@@ -387,7 +429,9 @@ export default function PedidosPorCanalPage() {
       // Hoja 2: Marketing y Tráfico (Leads)
       const wsMarketing = XLSX.utils.json_to_sheet(marketingStats.map(s => ({
         'Origen de Tráfico': s.name,
+        'Visitas (#)': s.visits,
         'Pedidos Iniciados (#)': s.count,
+        'Conversión (%)': s.visits > 0 ? `${s.conversion.toFixed(1)}%` : '0.0%',
         'Cuota de Interés (%)': `${s.percentage.toFixed(1)}%`
       })));
       XLSX.utils.book_append_sheet(wb, wsMarketing, "Marketing y Leads");
@@ -455,8 +499,8 @@ export default function PedidosPorCanalPage() {
       
       (doc as any).autoTable({
         startY: marketingY + 4,
-        head: [['Origen del Tráfico', 'Pedidos Iniciados', 'Cuota de Interés (%)']],
-        body: marketingStats.map(s => [s.name, s.count, `${s.percentage.toFixed(1)}%`]),
+        head: [['Origen del Tráfico', 'Visitas', 'Pedidos Iniciados', 'Cuota de Interés (%)']],
+        body: marketingStats.map(s => [s.name, s.visits, s.count, `${s.percentage.toFixed(1)}%`]),
         theme: 'striped',
         headStyles: { fillColor: [245, 158, 11] }, // Naranja/Ambar
         margin: { bottom: 20 }
@@ -556,13 +600,53 @@ export default function PedidosPorCanalPage() {
              </CardHeader>
              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center h-[300px]">
                 <div className="h-full">
-                    {loadingOrders ? <Loader2 className="animate-spin mx-auto mt-20" /> : marketingStats.length > 0 ? (
+                    {loadingOrders ? <Loader2 className="animate-spin mx-auto mt-20" /> : marketingStats.some(s => s.count > 0 || s.visits > 0) ? (
                         <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
-                                <Pie data={marketingStats.filter(s => s.count > 0)} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="count" nameKey="name">
-                                    {marketingStats.filter(s => s.count > 0).map((item) => <Cell key={item.id} fill={item.color} />)}
+                                <Pie
+                                    data={marketingStats.filter(s => s.count > 0)}
+                                    cx="50%"
+                                    cy="50%"
+                                    innerRadius={marketingStats.some(s => s.visits > 0) ? 40 : 50}
+                                    outerRadius={marketingStats.some(s => s.visits > 0) ? 62 : 80}
+                                    dataKey="count"
+                                    nameKey="name"
+                                >
+                                    {marketingStats.filter(s => s.count > 0).map((item) => <Cell key={`ped-${item.id}`} fill={item.color} />)}
                                 </Pie>
-                                <ChartTooltip />
+                                {marketingStats.some(s => s.visits > 0) && (
+                                    <Pie
+                                        data={marketingStats.filter(s => s.visits > 0)}
+                                        cx="50%"
+                                        cy="50%"
+                                        innerRadius={67}
+                                        outerRadius={84}
+                                        dataKey="visits"
+                                        nameKey="name"
+                                        opacity={0.78}
+                                    >
+                                        {marketingStats.filter(s => s.visits > 0).map((item) => <Cell key={`vis-${item.id}`} fill={item.color} />)}
+                                    </Pie>
+                                )}
+                                <ChartTooltip
+                                    content={({ active, payload }) => {
+                                        if (!active || !payload || !payload.length) return null;
+                                        const item = payload[0]?.payload as { name: string; visits: number; count: number; conversion: number; color: string } | undefined;
+                                        if (!item) return null;
+                                        return (
+                                            <div className="rounded-lg border bg-white px-3 py-2 text-xs shadow-md">
+                                                <div className="font-black flex items-center gap-1.5 mb-1">
+                                                    <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: item.color }} />
+                                                    <span>{item.name}</span>
+                                                </div>
+                                                <div className="text-slate-700 font-semibold">
+                                                    {item.visits} visitas · {item.count} ped.
+                                                    {item.visits > 0 ? ` (${Math.round(item.conversion)}%)` : ''}
+                                                </div>
+                                            </div>
+                                        );
+                                    }}
+                                />
                             </PieChart>
                         </ResponsiveContainer>
                     ) : <div className="h-full flex items-center justify-center opacity-10"><Zap size={64} /></div>}
@@ -574,12 +658,21 @@ export default function PedidosPorCanalPage() {
                     </div>
                     <div className="space-y-2 max-h-[175px] overflow-y-auto pr-1">
                         {marketingStats.map((s, i) => (
-                            <div key={i} className="flex justify-between items-center text-xs">
-                                <span className="font-bold flex items-center gap-1.5">
+                            <div key={s.id || i} className="flex justify-between items-center text-xs gap-2">
+                                <span className="font-bold flex items-center gap-1.5 min-w-0">
                                     <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: s.color }} />
-                                    {s.name}
+                                    <span className="truncate">{s.name}</span>
                                 </span>
-                                <span className="font-black text-slate-700">{s.count} ped.</span>
+                                <span className="font-black text-slate-700 whitespace-nowrap flex items-center gap-1">
+                                    <span className="text-primary">{s.visits} vis.</span>
+                                    <span className="text-muted-foreground">·</span>
+                                    <span>{s.count} ped.</span>
+                                    {s.visits > 0 && (
+                                        <span className="text-[10px] font-semibold text-muted-foreground">
+                                            ({Math.round(s.conversion)}%)
+                                        </span>
+                                    )}
+                                </span>
                             </div>
                         ))}
                     </div>

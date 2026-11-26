@@ -5,11 +5,13 @@
 export interface TrackingEvent {
   businessId: string;
   trackingId: string;
+  /** Tipo de evento de rastreo (aditivo; documentos históricos sin este campo son ventas/pedidos). */
+  eventType?: 'visit' | 'order' | 'pos';
   /**
-   * Identifica el origen exacto del pedido.
+   * Identifica el origen exacto del pedido o visita.
    * 'terminal_pos' se usa para ventas físicas procesadas por el cajero.
    */
-  source: 'terminal_pos' | 'catalogo_web' | 'whatsapp_link' | 'instagram' | 'facebook' | 'google' | 'qr' | 'reservas';
+  source: 'terminal_pos' | 'catalogo_web' | 'whatsapp_link' | 'instagram' | 'facebook' | 'google' | 'qr' | 'reservas' | 'landing' | 'blog' | 'directorio' | 'redes' | 'web' | (string & {});
   /**
    * Categorización de canal para informes de Origen de Pedidos.
    */

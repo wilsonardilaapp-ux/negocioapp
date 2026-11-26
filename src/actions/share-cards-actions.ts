@@ -114,6 +114,7 @@ export async function validateAndResolveRef(businessId: string, rawRef: string |
   // Canales base siempre permitidos
   const BASE_CHANNELS = ["web", "whatsapp", "redes", "landing", "qr", "blog"];
   if (BASE_CHANNELS.includes(cleanRef)) return cleanRef;
+  if (cleanRef === "mesa" || cleanRef.startsWith("mesa-")) return cleanRef;
 
   // Si no hay businessId, fallback a web
   if (!businessId) return "web";

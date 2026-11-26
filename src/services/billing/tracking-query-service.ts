@@ -67,7 +67,7 @@ export const trackingQueryService = {
     constraints.push(orderBy('createdAt', 'desc'));
     
     if (filters.limit) {
-      constraints.push(limit(filters.limit));
+      constraints.push(limit(Math.max(filters.limit * 5, 500)));
     }
     if (filters.lastDoc) {
       constraints.push(startAfter(filters.lastDoc));
@@ -76,9 +76,12 @@ export const trackingQueryService = {
     const q = query(colRef, ...constraints);
     const snapshot = await getDocs(q);
     
+    const saleDocs = snapshot.docs.filter(d => d.data()?.eventType !== 'visit');
+    const slicedDocs = filters.limit ? saleDocs.slice(0, filters.limit) : saleDocs;
+
     return {
-      events: snapshot.docs.map(doc => ({ ...doc.data(), trackingId: doc.id } as TrackingEvent)),
-      lastDoc: snapshot.docs[snapshot.docs.length - 1]
+      events: slicedDocs.map(doc => ({ ...doc.data(), trackingId: doc.id } as TrackingEvent)),
+      lastDoc: slicedDocs[slicedDocs.length - 1]
     };
   },
 
@@ -98,7 +101,9 @@ export const trackingQueryService = {
     );
     
     const snapshot = await getDocs(q);
-    const events = snapshot.docs.map(doc => doc.data() as TrackingEvent);
+    const events = snapshot.docs
+      .map(doc => doc.data() as TrackingEvent)
+      .filter(event => event.eventType !== 'visit');
     
     const totalsByChannel: Record<string, { count: number; amount: number }> = {};
     let grandTotalAmount = 0;
