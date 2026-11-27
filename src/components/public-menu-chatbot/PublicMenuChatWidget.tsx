@@ -170,10 +170,10 @@ export function PublicMenuChatWidget({ businessId, isPreview = false, products =
   };
 
   return (
-    <div className={cn("fixed z-[100] flex flex-col items-end", businessId === 'platform-bot' ? 'bottom-28' : 'bottom-6', config.position === 'bottom-left' ? 'left-6' : 'right-6')}>
+    <div className={cn("fixed z-[100] flex flex-col items-end max-w-[calc(100vw-2rem)]", businessId === 'platform-bot' ? 'bottom-28' : 'bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6', config.position === 'bottom-left' ? 'left-4 sm:left-6' : 'right-4 sm:right-6')}>
       <AnimatePresence>
         {isOpen && (
-          <motion.div initial={{ opacity: 0, scale: 0.9, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9, y: 20 }} className="w-[320px] sm:w-[380px] h-[500px] mb-4 shadow-2xl flex flex-col border-2 overflow-hidden bg-background rounded-3xl">
+          <motion.div initial={{ opacity: 0, scale: 0.9, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9, y: 20 }} className="w-[calc(100vw-2rem)] max-w-[380px] sm:w-[380px] h-[min(500px,70dvh)] sm:h-[500px] mb-4 shadow-2xl flex flex-col border-2 overflow-hidden bg-background rounded-3xl">
             <CardHeader className="p-4 border-b flex flex-row items-center justify-between shrink-0" style={{ backgroundColor: config.headerColor }}>
               <div className="flex items-center gap-3">
                 <Avatar className="h-10 w-10 border-2 border-white/20"><AvatarImage src={config.avatarUrl || ''} /><AvatarFallback>{config.assistantName.charAt(0)}</AvatarFallback></Avatar>
@@ -261,7 +261,7 @@ export function PublicMenuChatWidget({ businessId, isPreview = false, products =
           </motion.div>
         )}
       </AnimatePresence>
-      <Button size="lg" className={cn("rounded-full h-16 w-16 shadow-xl hover:scale-105 transition-transform overflow-hidden", config.avatarUrl && !isOpen ? "p-0" : "")} style={{ backgroundColor: config.buttonColor }} onClick={() => setIsOpen(!isOpen)}>
+      <Button size="lg" className={cn("rounded-full h-14 w-14 sm:h-16 sm:w-16 shadow-xl hover:scale-105 transition-transform overflow-hidden", config.avatarUrl && !isOpen ? "p-0" : "")} style={{ backgroundColor: config.buttonColor }} onClick={() => setIsOpen(!isOpen)}>
         {isOpen ? <X className="h-8 w-8 text-white" /> : config.avatarUrl ? <img src={config.avatarUrl} alt="Avatar" className="h-full w-full object-cover" /> : <MessageCircle className="h-8 w-8 text-white" />}
       </Button>
     </div>

@@ -37,7 +37,7 @@ export default function PublicProductCard({ product, promotions = [], onView, on
   const discountInfo = promotionService.calculateDiscountedPrice(product, promotions);
 
   return (
-    <Card className="flex flex-col self-start overflow-hidden hover:shadow-xl transition-all duration-300 border-gray-100 group relative">
+    <Card className="w-full min-w-0 flex flex-col self-start overflow-hidden hover:shadow-xl transition-all duration-300 border-gray-100 group relative">
       {/* Badge de Descuento sobre la imagen */}
       {discountInfo.hasDiscount && (
         <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1.5 animate-in fade-in zoom-in duration-300">
@@ -61,23 +61,23 @@ export default function PublicProductCard({ product, promotions = [], onView, on
             src={product.images[0]} 
             alt={product.name} 
             fill 
-            sizes="(max-width: 768px) 100vw, 33vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-110"
+            sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="object-contain p-1 md:p-0 md:object-cover transition-transform duration-500 group-hover:scale-110"
           />
         </div>
       )}
-      <CardContent className="p-4 flex-grow space-y-2">
-        <div className="flex justify-between items-start gap-2">
-            <CardTitle className="text-base font-bold line-clamp-2 min-h-[2.5rem]">{product.name}</CardTitle>
+      <CardContent className="p-4 flex-grow space-y-2 min-w-0">
+        <div className="flex justify-between items-start gap-2 min-w-0">
+            <CardTitle className="text-base font-bold line-clamp-2 min-h-[2.5rem] break-words min-w-0">{product.name}</CardTitle>
         </div>
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-             <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+        <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground min-w-0">
+             <Star className="h-3 w-3 fill-yellow-400 text-yellow-400 shrink-0" />
              <span className="font-bold text-gray-700">{product.rating.toFixed(1)}</span>
              <span>({product.ratingCount})</span>
              <span className="mx-2">•</span>
-             <span className="capitalize">{product.category}</span>
+             <span className="capitalize truncate max-w-full">{product.category}</span>
         </div>
-        <p className="text-sm text-gray-500 line-clamp-2">
+        <p className="text-sm text-gray-500 line-clamp-2 break-words">
             {stripHtml(product.description || '')}
         </p>
         
@@ -114,10 +114,10 @@ export default function PublicProductCard({ product, promotions = [], onView, on
         <SocialProofBadge metrics={socialProof} />
       </CardContent>
       <CardFooter className="p-4 pt-0 gap-2">
-        <Button variant="outline" size="sm" className="flex-1" onClick={onView}>
+        <Button variant="outline" size="sm" className="flex-1 min-h-[44px] sm:min-h-0" onClick={onView}>
             <Eye className="mr-2 h-4 w-4" /> Ver
         </Button>
-        <Button size="sm" className="flex-1 font-bold" onClick={onBuy}>
+        <Button size="sm" className="flex-1 font-bold min-h-[44px] sm:min-h-0" onClick={onBuy}>
             Comprar
         </Button>
       </CardFooter>

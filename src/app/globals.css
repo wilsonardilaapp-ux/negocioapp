@@ -192,3 +192,13 @@ section#hero > div.absolute.inset-0.z-\[1\] {
 .ql-picker.ql-font .ql-picker-label[data-value="lucida"]::before {
     content: "Lucida" !important;
 }
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
