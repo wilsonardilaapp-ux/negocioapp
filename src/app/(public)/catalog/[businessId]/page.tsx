@@ -7,6 +7,7 @@ import { doc, getDoc, collectionGroup, query, where, getDocs, limit, collection 
 
 import CatalogHeader from '@/components/catalogo/catalog-header';
 import PublicProductCard from '@/components/catalogo/public-product-card';
+import { CategoryChipsBar } from '@/components/catalogo/CategoryChipsBar';
 import ProductViewModal from '@/components/catalogo/product-view-modal';
 import { PurchaseModal } from '@/components/catalogo/purchase-modal';
 import { CartDrawer } from '@/components/catalogo/cart-drawer';
@@ -555,22 +556,11 @@ function CatalogPageContent({ params }: CatalogPageProps) {
 
                     <TabsContent value="menu" className="animate-in fade-in duration-500 outline-none space-y-3 sm:space-y-8">
                         {categoriesList.length > 2 && (
-                            <div className="flex items-center gap-2.5 sm:gap-4 overflow-x-auto py-1 px-1 pb-2 sm:pb-4 no-scrollbar">
-                                {categoriesList.map((cat) => (
-                                    <button
-                                        key={cat}
-                                        onClick={() => setSelectedCategory(cat)}
-                                        className={cn(
-                                            "rounded-full px-4 sm:px-6 min-h-[44px] sm:min-h-0 sm:h-10 font-bold whitespace-nowrap transition-all shrink-0 border",
-                                            selectedCategory === cat 
-                                                ? "bg-primary text-white border-primary shadow-md scale-105" 
-                                                : "bg-white text-muted-foreground border-gray-200 hover:bg-gray-50"
-                                        )}
-                                    >
-                                        {cat}
-                                    </button>
-                                ))}
-                            </div>
+                            <CategoryChipsBar
+                                categories={categoriesList}
+                                selectedCategory={selectedCategory}
+                                onSelectCategory={setSelectedCategory}
+                            />
                         )}
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
