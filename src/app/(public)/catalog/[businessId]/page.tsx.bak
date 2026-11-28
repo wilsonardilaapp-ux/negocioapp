@@ -436,7 +436,7 @@ function CatalogPageContent({ params }: CatalogPageProps) {
 
     if (isLoading) {
         return (
-            <div className="flex h-screen w-full items-center justify-center bg-gray-50 p-4 text-center">
+            <div className="flex h-dvh w-full items-center justify-center bg-gray-50 p-4 text-center">
                 <Loader2 className="h-12 w-12 animate-spin text-primary" />
             </div>
         );
@@ -444,7 +444,7 @@ function CatalogPageContent({ params }: CatalogPageProps) {
 
     if (error) {
         return (
-            <div className="flex h-screen w-full flex-col items-center justify-center bg-gray-50 p-4 text-center">
+            <div className="flex h-dvh w-full flex-col items-center justify-center bg-gray-50 p-4 text-center">
                 <div className="bg-white p-10 rounded-3xl shadow-sm max-w-md border border-gray-100">
                     <h2 className="text-2xl font-bold text-red-800">Catálogo no disponible</h2>
                     <p className="text-gray-500 leading-relaxed">{error}</p>
@@ -454,7 +454,7 @@ function CatalogPageContent({ params }: CatalogPageProps) {
     }
 
     return (
-        <div className="bg-muted/40 min-h-screen pb-20">
+        <div className="bg-muted/40 min-h-dvh pb-28 sm:pb-20 overflow-x-clip">
             {pageData.headerConfig && (
                 <CatalogHeader 
                     config={pageData.headerConfig} 
@@ -486,7 +486,7 @@ function CatalogPageContent({ params }: CatalogPageProps) {
                                                 fill 
                                                 priority
                                                 sizes="100vw" 
-                                                className="object-cover" 
+                                                className="object-contain md:object-cover" 
                                             />
                                         ) : (
                                             <video 
@@ -499,7 +499,7 @@ function CatalogPageContent({ params }: CatalogPageProps) {
                                         )}
                                         {item.slogan && (
                                             <div className="absolute inset-0 bg-black/30 flex items-center justify-center p-4">
-                                                <p className="text-white text-xl md:text-5xl font-black text-center drop-shadow-xl animate-in fade-in zoom-in duration-700">
+                                                <p className="text-white text-xl md:text-5xl font-black text-center drop-shadow-xl animate-in fade-in zoom-in duration-700 break-words max-w-full">
                                                     {item.slogan}
                                                 </p>
                                             </div>
@@ -527,26 +527,26 @@ function CatalogPageContent({ params }: CatalogPageProps) {
                 </div>
 
                 <Tabs defaultValue="menu" className="w-full">
-                    <div className="flex justify-center mb-8 sticky top-4 z-40">
-                        <TabsList className="bg-white shadow-xl border rounded-full p-1 h-14 overflow-x-auto no-scrollbar max-w-full">
-                            <TabsTrigger value="menu" className="rounded-full px-6 gap-2 font-bold data-[state=active]:bg-primary data-[state=active]:text-white">
+                    <div className="flex justify-center mb-8 sticky top-4 z-40 w-full">
+                        <TabsList className="justify-start sm:justify-center w-full sm:w-auto bg-white shadow-xl border rounded-full p-1 min-h-[52px] h-auto sm:h-14 overflow-x-auto no-scrollbar max-w-full">
+                            <TabsTrigger value="menu" className="flex-shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-full px-4 sm:px-6 gap-2 font-bold data-[state=active]:bg-primary data-[state=active]:text-white">
                                 <LayoutGrid className="h-4 w-4" /> Menú
                             </TabsTrigger>
                             {isPromotionsActive && (
-                                <TabsTrigger value="coupons" className="rounded-full px-6 gap-2 font-bold data-[state=active]:bg-primary data-[state=active]:text-white">
+                                <TabsTrigger value="coupons" className="flex-shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-full px-4 sm:px-6 gap-2 font-bold data-[state=active]:bg-primary data-[state=active]:text-white">
                                     <Ticket className="h-4 w-4" /> Cupones
                                 </TabsTrigger>
                             )}
                             {isReservasActive && (
-                                <TabsTrigger value="reservas" className="rounded-full px-6 gap-2 font-bold data-[state=active]:bg-primary data-[state=active]:text-white">
+                                <TabsTrigger value="reservas" className="flex-shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-full px-4 sm:px-6 gap-2 font-bold data-[state=active]:bg-primary data-[state=active]:text-white">
                                     <Calendar className="h-4 w-4" /> Reservar
                                 </TabsTrigger>
                             )}
-                            <TabsTrigger value="reviews" className="rounded-full px-6 gap-2 font-bold data-[state=active]:bg-primary data-[state=active]:text-white">
+                            <TabsTrigger value="reviews" className="flex-shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-full px-4 sm:px-6 gap-2 font-bold data-[state=active]:bg-primary data-[state=active]:text-white">
                                 <Star className="h-4 w-4" /> Reseñas
                             </TabsTrigger>
                             {isLoyaltyActive && (
-                                <TabsTrigger value="puntos" className="rounded-full px-6 gap-2 font-bold data-[state=active]:bg-primary data-[state=active]:text-white">
+                                <TabsTrigger value="puntos" className="flex-shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-full px-4 sm:px-6 gap-2 font-bold data-[state=active]:bg-primary data-[state=active]:text-white">
                                     <Award className="h-4 w-4" /> Mis Puntos
                                 </TabsTrigger>
                             )}
@@ -555,13 +555,13 @@ function CatalogPageContent({ params }: CatalogPageProps) {
 
                     <TabsContent value="menu" className="animate-in fade-in duration-500 outline-none space-y-8">
                         {categoriesList.length > 2 && (
-                            <div className="flex items-center gap-4 overflow-x-auto pb-4 no-scrollbar">
+                            <div className="flex items-center gap-2.5 sm:gap-4 overflow-x-auto py-1 px-1 pb-4 no-scrollbar">
                                 {categoriesList.map((cat) => (
                                     <button
                                         key={cat}
                                         onClick={() => setSelectedCategory(cat)}
                                         className={cn(
-                                            "rounded-full px-6 h-10 font-bold transition-all shrink-0 border",
+                                            "rounded-full px-4 sm:px-6 min-h-[44px] sm:min-h-0 sm:h-10 font-bold whitespace-nowrap transition-all shrink-0 border",
                                             selectedCategory === cat 
                                                 ? "bg-primary text-white border-primary shadow-md scale-105" 
                                                 : "bg-white text-muted-foreground border-gray-200 hover:bg-gray-50"
@@ -698,7 +698,7 @@ function CatalogPageContent({ params }: CatalogPageProps) {
                                     </div>
                                 </CardContent>
                                 <CardFooter className="p-8 pt-0">
-                                    <Button asChild className="w-full h-16 rounded-2xl text-lg font-black uppercase tracking-widest shadow-xl">
+                                    <Button asChild className="w-full min-h-[48px] h-auto py-3.5 sm:py-0 sm:h-16 rounded-2xl text-base sm:text-lg font-black uppercase tracking-widest shadow-xl">
                                         <Link href={`/reservar/${pageData.resolvedBusinessId || slug}`} target="_blank">
                                             Ir al Portal de Reservas
                                         </Link>

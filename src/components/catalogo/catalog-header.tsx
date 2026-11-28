@@ -73,14 +73,15 @@ export default function CatalogHeader({ config, cartCount, onOpenCart }: Catalog
     <header className="bg-white border-b relative">
       {/* Banner Slim (120px) - Mantiene el diseño optimizado de la fase anterior */}
       {banner.mediaUrl && (
-        <div className="relative aspect-[16/5] min-h-[100px] sm:min-h-[120px] md:aspect-auto md:h-[120px] w-full overflow-hidden bg-muted">
+        <div className="flex w-full justify-center overflow-hidden bg-white">
           <Image 
             src={banner.mediaUrl} 
             alt="Banner" 
-            fill 
+            width={1710}
+            height={240}
             priority
             sizes="100vw"
-            className="object-contain md:object-cover" 
+            className="block h-auto w-auto max-w-full max-h-[56px] sm:max-h-[80px] md:max-h-[110px] object-contain" 
           />
         </div>
       )}

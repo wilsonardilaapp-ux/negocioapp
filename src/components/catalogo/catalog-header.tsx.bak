@@ -73,13 +73,14 @@ export default function CatalogHeader({ config, cartCount, onOpenCart }: Catalog
     <header className="bg-white border-b relative">
       {/* Banner Slim (120px) - Mantiene el diseño optimizado de la fase anterior */}
       {banner.mediaUrl && (
-        <div className="relative h-[120px] w-full overflow-hidden bg-muted">
+        <div className="relative aspect-[16/5] min-h-[100px] sm:min-h-[120px] md:aspect-auto md:h-[120px] w-full overflow-hidden bg-muted">
           <Image 
             src={banner.mediaUrl} 
             alt="Banner" 
             fill 
             priority
-            className="object-cover" 
+            sizes="100vw"
+            className="object-contain md:object-cover" 
           />
         </div>
       )}
@@ -89,27 +90,27 @@ export default function CatalogHeader({ config, cartCount, onOpenCart }: Catalog
         <div className="flex flex-wrap items-center justify-between gap-3">
           
           {/* Branding & Info Principal */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1 sm:flex-initial">
             {businessInfo.logoURL && (
                <div className="relative h-10 w-10 rounded-full overflow-hidden border shrink-0 bg-gray-50">
                   <Image src={businessInfo.logoURL} alt={businessInfo.name} fill className="object-cover" />
                </div>
             )}
-            <div className="flex flex-col">
-              <h1 className="text-lg font-black text-gray-900 tracking-tight leading-none mb-1">
+            <div className="flex flex-col min-w-0">
+              <h1 className="text-lg font-black text-gray-900 tracking-tight leading-tight mb-1 break-words">
                 {businessInfo.name}
               </h1>
               {businessInfo.address && (
-                <div className="flex items-center gap-1 text-[10px] font-bold text-muted-foreground uppercase">
-                  <MapPin className="h-2.5 w-2.5 text-primary" />
-                  {businessInfo.address}
+                <div className="flex items-start gap-1 text-[10px] font-bold text-muted-foreground uppercase break-words">
+                  <MapPin className="h-2.5 w-2.5 text-primary shrink-0 mt-0.5" />
+                  <span className="break-words">{businessInfo.address}</span>
                 </div>
               )}
             </div>
           </div>
 
           {/* Teléfonos y Redes (Slim Layout) */}
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4 min-w-0 max-w-full">
             {/* Lista de Teléfonos - Blindados con protocolo tel: y prevención de recarga de página */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-black text-gray-700">
               {allPhones.map((p, idx) => {
@@ -130,7 +131,7 @@ export default function CatalogHeader({ config, cartCount, onOpenCart }: Catalog
 
             {/* Iconos Sociales - Blindados para evitar la redirección al Marketplace de Google Cloud */}
             {activeSocials.length > 0 && (
-              <div className="flex items-center gap-2 pl-4 border-l border-muted-foreground/20">
+              <div className="flex flex-wrap items-center gap-2 pl-0 border-l-0 sm:pl-4 sm:border-l border-muted-foreground/20">
                 {activeSocials.map(social => (
                   <a 
                     key={social.id} 

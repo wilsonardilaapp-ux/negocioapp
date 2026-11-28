@@ -527,7 +527,7 @@ function CatalogPageContent({ params }: CatalogPageProps) {
                 </div>
 
                 <Tabs defaultValue="menu" className="w-full">
-                    <div className="flex justify-center mb-8 sticky top-4 z-40 w-full">
+                    <div className="flex justify-center mb-4 sm:mb-8 sticky top-4 z-40 w-full">
                         <TabsList className="justify-start sm:justify-center w-full sm:w-auto bg-white shadow-xl border rounded-full p-1 min-h-[52px] h-auto sm:h-14 overflow-x-auto no-scrollbar max-w-full">
                             <TabsTrigger value="menu" className="flex-shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-0 rounded-full px-4 sm:px-6 gap-2 font-bold data-[state=active]:bg-primary data-[state=active]:text-white">
                                 <LayoutGrid className="h-4 w-4" /> Menú
@@ -553,9 +553,9 @@ function CatalogPageContent({ params }: CatalogPageProps) {
                         </TabsList>
                     </div>
 
-                    <TabsContent value="menu" className="animate-in fade-in duration-500 outline-none space-y-8">
+                    <TabsContent value="menu" className="animate-in fade-in duration-500 outline-none space-y-3 sm:space-y-8">
                         {categoriesList.length > 2 && (
-                            <div className="flex items-center gap-2.5 sm:gap-4 overflow-x-auto py-1 px-1 pb-4 no-scrollbar">
+                            <div className="flex items-center gap-2.5 sm:gap-4 overflow-x-auto py-1 px-1 pb-2 sm:pb-4 no-scrollbar">
                                 {categoriesList.map((cat) => (
                                     <button
                                         key={cat}

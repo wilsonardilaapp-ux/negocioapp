@@ -163,8 +163,9 @@ export default function CatalogHeaderForm({ data, setData }: CatalogHeaderFormPr
                 onUpload={handleBannerUpload}
                 onRemove={() => setLocalData(prevData => ({ ...prevData, banner: { mediaUrl: null, mediaType: null } }))}
                 aspectRatio="aspect-[1920/120]"
-                dimensions="1920 × 120 px (desktop)"
-                description="Dimensiones recomendadas"
+                dimensions="1200 × 240 px (proporción 5:1)"
+                description="Fondo blanco o del color de tu marca. Logo centrado."
+                isBannerPreview
             />
         </div>
         
@@ -327,6 +328,7 @@ const MediaUploader = ({
     dimensions,
     description,
     isAvatar = false,
+    isBannerPreview = false,
   }: {
     mediaUrl: string | null;
     mediaType: 'image' | 'video' | null;
@@ -336,6 +338,7 @@ const MediaUploader = ({
     dimensions?: string;
     description?: string;
     isAvatar?: boolean;
+    isBannerPreview?: boolean;
   }) => {
     const [isUploading, setIsUploading] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -349,9 +352,11 @@ const MediaUploader = ({
       setIsUploading(false);
     };
 
+    const useContainBannerPreview = Boolean(isBannerPreview && mediaUrl && mediaType === 'image');
+
     return (
       <div className="space-y-2">
-        <div className={`relative w-full border-2 border-dashed rounded-lg flex items-center justify-center text-center p-4 group ${aspectRatio} ${isAvatar ? 'rounded-full' : ''}`}>
+        <div className={useContainBannerPreview ? 'relative w-full border-2 border-dashed rounded-lg flex justify-center overflow-hidden bg-white group' : `relative w-full border-2 border-dashed rounded-lg flex items-center justify-center text-center p-4 group ${aspectRatio} ${isAvatar ? 'rounded-full' : ''}`}>
           {isUploading ? (
             <div className="flex flex-col items-center">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -359,7 +364,22 @@ const MediaUploader = ({
             </div>
           ) : mediaUrl ? (
             <>
-              {mediaType === 'image' && <Image src={mediaUrl} alt="Banner" fill sizes="100%" className={isAvatar ? 'object-cover rounded-full' : 'object-cover rounded-md'} />}
+              {mediaType === 'image' && (
+                useContainBannerPreview ? (
+                  <div className="flex w-full justify-center overflow-hidden bg-white cursor-pointer" onClick={() => fileInputRef.current?.click()}>
+                    <Image
+                      src={mediaUrl}
+                      alt="Banner"
+                      width={1710}
+                      height={240}
+                      sizes="100vw"
+                      className="block h-auto w-auto max-w-full max-h-[110px] object-contain"
+                    />
+                  </div>
+                ) : (
+                  <Image src={mediaUrl} alt="Banner" fill sizes="100%" className={isAvatar ? 'object-cover rounded-full' : 'object-cover rounded-md'} />
+                )
+              )}
               {mediaType === 'video' && <video src={mediaUrl} controls className="w-full h-full rounded-md" />}
               { onRemove && (
                  <div className={`absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity ${isAvatar ? 'justify-center items-center inset-0 bg-black/30 rounded-full' : ''}`}>
