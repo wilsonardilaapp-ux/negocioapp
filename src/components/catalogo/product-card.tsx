@@ -7,6 +7,7 @@ import { Star } from 'lucide-react';
 import type { Product } from '@/models/product';
 import { calcularPrecioCliente, type PricingContext } from '@/constants/pricingPlans';
 import { cn, stripHtml } from '@/lib/utils';
+import { useUser } from '@/firebase';
 
 interface ProductCardProps {
     product: Product;
@@ -33,6 +34,8 @@ export default function ProductCard({ product, children, planContext }: ProductC
         }).format(value);
     };
 
+    const { profile } = useUser();
+    const isSuperAdmin = profile?.role === 'super_admin';
     const firstImage = product.images?.[0];
     const hasImage = !!(firstImage && firstImage.trim() !== "" && !imgError);
     const isMediaVideo = isVideo(firstImage || "");
@@ -99,20 +102,22 @@ export default function ProductCard({ product, children, planContext }: ProductC
                           <span>Precio Base (tu ganancia):</span>
                           <span className="font-semibold text-foreground">{formatCurrency(rawBase)}</span>
                         </div>
-                        <div className="flex flex-col gap-0.5 pt-0.5">
-                          <span className="text-[11px] font-semibold text-primary">Precio Cliente:</span>
-                          {isHybrid && pDom !== pMesa ? (
-                            <div className="text-xs font-bold text-foreground flex items-center justify-between bg-muted/40 px-2 py-1 rounded">
-                              <span>Domicilio: <strong className="text-primary">{formatCurrency(pDom)}</strong></span>
-                              <span>·</span>
-                              <span>Mesa: <strong className="text-primary">{formatCurrency(pMesa)}</strong></span>
-                            </div>
-                          ) : (
-                            <span className="text-lg font-bold text-primary">
-                              {formatCurrency(pDom)}
-                            </span>
-                          )}
-                        </div>
+                        {isSuperAdmin && (
+                          <div className="flex flex-col gap-0.5 pt-0.5">
+                            <span className="text-[11px] font-semibold text-primary">Precio Cliente:</span>
+                            {isHybrid && pDom !== pMesa ? (
+                              <div className="text-xs font-bold text-foreground flex items-center justify-between bg-muted/40 px-2 py-1 rounded">
+                                <span>Domicilio: <strong className="text-primary">{formatCurrency(pDom)}</strong></span>
+                                <span>·</span>
+                                <span>Mesa: <strong className="text-primary">{formatCurrency(pMesa)}</strong></span>
+                              </div>
+                            ) : (
+                              <span className="text-lg font-bold text-primary">
+                                {formatCurrency(pDom)}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })()}

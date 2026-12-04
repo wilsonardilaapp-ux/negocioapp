@@ -13,6 +13,7 @@ export interface Coupon {
     usoPorCliente: UsageLimitType;
     montoMinimo: number;
     activo: boolean;
+    showInCouponsTab?: boolean;
     createdAt: string;
     updatedAt: string;
 }

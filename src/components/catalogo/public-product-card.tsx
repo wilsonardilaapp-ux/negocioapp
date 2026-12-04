@@ -98,16 +98,8 @@ export default function PublicProductCard({ product, promotions = [], onView, on
           ) : (
             <div className="flex items-baseline flex-wrap">
               <p className="text-2xl font-black text-primary">
-                  {formatCurrency(calcularPrecioCliente(product.basePrice ?? product.price, planContext))}
+                  {formatCurrency(product.basePrice ?? product.price)}
               </p>
-              {planContext?.planType === 'hibrido' && (
-                <span 
-                  className="text-[10px] font-medium text-muted-foreground ml-2 bg-muted px-1.5 py-0.5 rounded cursor-help"
-                  title="Incluye tarifa de servicio Markix"
-                >
-                  Servicio Markix incl.
-                </span>
-              )}
             </div>
           )}
         </div>

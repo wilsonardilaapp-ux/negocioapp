@@ -60,7 +60,8 @@ const formatCurrency = (value: number) => {
         style: 'currency',
         currency: 'COP',
         minimumFractionDigits: 0,
-    }).format(value);
+        maximumFractionDigits: 0,
+    }).format(Math.round(value));
 };
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
@@ -196,7 +197,7 @@ export function PurchaseModal({
 
   const subtotalBeforeVat = subtotalProducts - finalDiscountAmount + packagingTotal;
   const vatRate = businessInfo?.vatRate ?? 0;
-  const vatAmount = subtotalBeforeVat * (vatRate / 100);
+  const vatAmount = Math.round(subtotalBeforeVat * (vatRate / 100));
   const deliveryFee = tipoEntrega === 'domicilio' ? (businessInfo?.deliveryFee ?? 0) : 0;
   const total = subtotalBeforeVat + vatAmount + deliveryFee + serviceFee;
 
@@ -264,7 +265,7 @@ export function PurchaseModal({
 
         const orderItems: OrderItem[] = cartItems.map(item => {
             const basePrice = item.basePrice ?? item.price;
-            const itemUnitPrice = item.appliedPromotion?.discountedPrice ?? (planContext ? calcularPrecioCliente(basePrice, planContext, channel) : item.price);
+            const itemUnitPrice = item.appliedPromotion?.discountedPrice ?? basePrice;
             const itemSubtotal = itemUnitPrice * item.quantity;
             
             let itemPriceText = formatCurrency(itemUnitPrice);
@@ -328,35 +329,38 @@ export function PurchaseModal({
         sendOrderConfirmation({ businessId, orderId }).catch(e => console.error(e.message));
 
         const paymentLabel = PAYMENT_METHOD_LABELS[selectedPaymentMethod] ?? selectedPaymentMethod;
+        const subtotalWithVat = (subtotalProducts - finalDiscountAmount + packagingTotal) + vatAmount;
         
         orderSummary += `${separator}\n`;
         orderSummary += `${emoReceipt} RESUMEN DE LA COMPRA\n`;
-        orderSummary += `Subtotal:      ${formatCurrency(subtotalProducts).padStart(12)}\n`;
+        orderSummary += `Producto:          ${formatCurrency(subtotalProducts).padStart(12)}\n`;
 
         if (finalDiscountAmount > 0) {
-            orderSummary += `${(discountLabel + ':').padEnd(14)}-${formatCurrency(finalDiscountAmount).padStart(12)}\n`;
+            orderSummary += `${(discountLabel + ':').padEnd(19)}-${formatCurrency(finalDiscountAmount).padStart(12)}\n`;
         }
 
         if (totalPromoSavings > 0) {
-            orderSummary += `🎉 Ahorraste:   ${formatCurrency(totalPromoSavings).padStart(12)}\n`;
+            orderSummary += `\uD83C\uDF89 Ahorraste:   ${formatCurrency(totalPromoSavings).padStart(12)}\n`;
         }
 
         if (packagingTotal > 0) {
-            orderSummary += `Empaque:       ${formatCurrency(packagingTotal).padStart(12)}\n`;
-        }
-
-        orderSummary += `Envío:         ${tipoEntrega === 'domicilio' ? formatCurrency(deliveryFee).padStart(12) : 'Gratis'.padStart(12)}\n`;
-
-        if (serviceFee > 0) {
-            orderSummary += `Tarifa de servicio: ${formatCurrency(serviceFee).padStart(8)}\n`;
+            orderSummary += `Empaque:           ${formatCurrency(packagingTotal).padStart(12)}\n`;
         }
 
         if (vatAmount > 0) {
-            orderSummary += `IVA (${businessInfo?.vatRate}%):     ${formatCurrency(vatAmount).padStart(12)}\n`;
+            const vatLabel = businessInfo?.vatRate ? `IVA (${businessInfo.vatRate}%):` : 'IVA:';
+            orderSummary += `${vatLabel.padEnd(19)}${formatCurrency(vatAmount).padStart(12)}\n`;
+        }
+
+        orderSummary += `Subtotal:          ${formatCurrency(subtotalWithVat).padStart(12)}\n`;
+        orderSummary += `Envío:             ${tipoEntrega === 'domicilio' ? formatCurrency(deliveryFee).padStart(12) : 'Gratis'.padStart(12)}\n`;
+
+        if (serviceFee > 0) {
+            orderSummary += `Tarifa de servicio:${formatCurrency(serviceFee).padStart(12)}\n`;
         }
 
         orderSummary += `${subSeparator}\n`;
-        orderSummary += `${emoMoneyBag} TOTAL:      ${formatCurrency(total).padStart(12)}\n`;
+        orderSummary += `${emoMoneyBag} TOTAL:          ${formatCurrency(total).padStart(12)}\n`;
         orderSummary += `${emoCard} Método de pago:\n${paymentLabel}\n`;
         orderSummary += `${separator}\n`;
 

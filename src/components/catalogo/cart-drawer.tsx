@@ -141,11 +141,6 @@ export function CartDrawer({ isOpen, onOpenChange, cartItems, onRemoveItem, onUp
               <p className="text-[10px] text-muted-foreground italic text-center w-full">
                 * El costo de envío e impuestos se calcularán en el siguiente paso.
               </p>
-              {planContext?.planType === 'hibrido' && (
-                <p className="text-xs font-semibold text-primary/90 text-center w-full bg-primary/10 py-1.5 px-3 rounded-lg">
-                  Cargo de servicio Markix incluido en los precios
-                </p>
-              )}
               <Button 
                 className="w-full h-14 text-lg font-bold rounded-xl shadow-lg shadow-primary/20"
                 onClick={onCheckout}

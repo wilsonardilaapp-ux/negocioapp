@@ -288,8 +288,9 @@ export function PurchaseModal({
             };
         });
 
-        // Recuperar atribución persistida (ADITIVO)
-        const finalOrigin = getAttribution();
+        // Priorizar origen explícito de la URL (?ref=...) sobre localStorage (soporta incógnito y evita carreras)
+        const cleanPropOrigin = (origin || '').toLowerCase().trim().replace(/[^a-z0-9-]/g, '');
+        const finalOrigin = (cleanPropOrigin && cleanPropOrigin !== 'web') ? cleanPropOrigin : getAttribution();
 
         const orderData: Order = {
             id: orderId,

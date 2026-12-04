@@ -63,6 +63,15 @@ export default function CuponesPage() {
     }
   };
 
+  const handleToggleShowInCouponsTab = async (id: string, currentVisible: boolean) => {
+    try {
+      await couponService.updateCoupon(id, { showInCouponsTab: !currentVisible });
+      toast({ title: 'Visibilidad en pestaña Cupones actualizada' });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Error al actualizar visibilidad' });
+    }
+  };
+
   const handleDelete = async (id: string) => {
     try {
       await couponService.deleteCoupon(id);
@@ -249,6 +258,7 @@ export default function CuponesPage() {
               <TableHead>Vencimiento</TableHead>
               <TableHead>Usos</TableHead>
               <TableHead>Estado</TableHead>
+              <TableHead>Pestaña Cupones</TableHead>
               <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
@@ -256,6 +266,7 @@ export default function CuponesPage() {
             {coupons.map((coupon) => {
               const isExpired = new Date(coupon.fechaVencimiento) < new Date();
               const limitReached = coupon.limiteUsos > 0 && coupon.usosActuales >= coupon.limiteUsos;
+              const isVisibleInTab = coupon.showInCouponsTab !== false;
               
               return (
                 <TableRow key={coupon.id}>
@@ -304,6 +315,17 @@ export default function CuponesPage() {
                       )}
                     </div>
                   </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={isVisibleInTab}
+                        onCheckedChange={() => handleToggleShowInCouponsTab(coupon.id, isVisibleInTab)}
+                      />
+                      <Badge variant={isVisibleInTab ? "default" : "secondary"}>
+                        {isVisibleInTab ? 'Visible' : 'No visible'}
+                      </Badge>
+                    </div>
+                  </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
                       <Button variant="ghost" size="icon" onClick={() => { setEditingCoupon(coupon); setIsDialogOpen(true); }}>
@@ -333,7 +355,7 @@ export default function CuponesPage() {
             })}
             {coupons.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
                   No tienes cupones creados aún.
                 </TableCell>
               </TableRow>
@@ -382,6 +404,7 @@ function CouponDialog({
     usoPorCliente: 'ilimitado' as UsageLimitType,
     montoMinimo: 0,
     activo: true,
+    showInCouponsTab: false,
   };
 
   const [formData, setFormData] = useState<Partial<Coupon>>(initialDefaults);
@@ -392,6 +415,7 @@ function CouponDialog({
       if (coupon) {
         setFormData({
           ...coupon,
+          showInCouponsTab: coupon.showInCouponsTab ?? true,
           fechaVencimiento: new Date(coupon.fechaVencimiento).toISOString().split('T')[0]
         });
       } else {
@@ -426,6 +450,7 @@ function CouponDialog({
         usoPorCliente: formData.usoPorCliente || 'ilimitado',
         montoMinimo: Number(formData.montoMinimo) || 0,
         activo: formData.activo ?? true,
+        showInCouponsTab: formData.showInCouponsTab ?? (coupon ? true : false),
         updatedAt: new Date().toISOString(),
       };
 
@@ -570,16 +595,27 @@ function CouponDialog({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-2">
-            <Switch 
-                checked={formData.activo} 
-                onCheckedChange={v => setFormData({ ...formData, activo: v })} 
-                disabled={isSaving}
-            />
-            <Label>Cupón Activo</Label>
-          
-      
-    </div>
+          <div className="space-y-3 pt-2">
+            <div className="flex items-center gap-2">
+              <Switch 
+                  checked={formData.activo} 
+                  onCheckedChange={v => setFormData({ ...formData, activo: v })} 
+                  disabled={isSaving}
+              />
+              <Label>Cupón Activo</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch 
+                  id="showInCouponsTab"
+                  checked={formData.showInCouponsTab ?? false} 
+                  onCheckedChange={v => setFormData({ ...formData, showInCouponsTab: v })} 
+                  disabled={isSaving}
+              />
+              <Label htmlFor="showInCouponsTab">
+                Visible en la pestaña de Cupones ({(formData.showInCouponsTab ?? false) ? 'Visible' : 'No visible'})
+              </Label>
+            </div>
+          </div>
 
           <DialogFooter className="pt-4">
             <Button type="submit" className="w-full font-bold" disabled={isSaving || (!coupon && !canCreate)}>

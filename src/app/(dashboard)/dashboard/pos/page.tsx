@@ -134,7 +134,6 @@ export default function POSPage() {
   const handleAddToCart = (product: Product) => {
     if (isProcessing) return;
     const rawBase = product.basePrice ?? product.price;
-    const effectivePrice = pricingContext ? calcularPrecioCliente(rawBase, pricingContext, 'mesa') : rawBase;
     setLastSaleEvent(null); // Ocultar confirmación previa al iniciar nueva venta
     setCart(prev => {
       const existing = prev.find(item => item.productId === product.id);
@@ -149,8 +148,8 @@ export default function POSPage() {
         productId: product.id,
         name: product.name,
         quantity: 1,
-        unitPrice: effectivePrice,
-        subtotal: effectivePrice,
+        unitPrice: rawBase,
+        subtotal: rawBase,
         taxAmount: 0,
         discountAmount: 0
       }];

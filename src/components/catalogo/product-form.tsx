@@ -15,6 +15,7 @@ import { UploadCloud, X, Loader2, ChevronLeft, ChevronRight, Plus, Pencil, Trash
 import Image from 'next/image';
 import { uploadMedia } from '@/ai/flows/upload-media-flow';
 import { useToast } from '@/hooks/use-toast';
+import { useUser } from '@/firebase';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { ScrollArea, ScrollBar } from '../ui/scroll-area';
@@ -175,6 +176,9 @@ const Lightbox = ({
 };
 
 export default function ProductForm({ product, onSave, onCancel, imageLimit, planContext }: ProductFormProps) {
+    const { profile } = useUser();
+    const isSuperAdmin = profile?.role === 'super_admin';
+
     const { register, handleSubmit, control, reset, watch, formState: { errors } } = useForm<z.infer<typeof productSchema>>({
         resolver: zodResolver(productSchema),
     });
@@ -374,12 +378,43 @@ export default function ProductForm({ product, onSave, onCancel, imageLimit, pla
                             <Input id="price" type="number" step="0.01" {...register("price")} />
                             {errors.price && <p className="text-sm text-destructive mt-1">{errors.price.message}</p>}
                         </div>
-                        {isHybridPlan ? (
-                          <>
+                        {isSuperAdmin && (
+                          isHybridPlan ? (
+                            <>
+                              <div>
+                                <Label htmlFor="clientPriceDom">Precio Cliente (Domicilio)</Label>
+                                <Input 
+                                  id="clientPriceDom" 
+                                  type="text" 
+                                  readOnly 
+                                  disabled 
+                                  value={liveClientPriceDom > 0 ? new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(liveClientPriceDom) : '$ 0'} 
+                                  className="bg-muted font-bold text-primary" 
+                                />
+                                <p className="text-[10px] text-muted-foreground mt-1">
+                                  Tarifa de servicio en domicilio.
+                                </p>
+                              </div>
+                              <div>
+                                <Label htmlFor="clientPriceMesa">Precio Cliente (Mesa QR)</Label>
+                                <Input 
+                                  id="clientPriceMesa" 
+                                  type="text" 
+                                  readOnly 
+                                  disabled 
+                                  value={liveClientPriceMesa > 0 ? new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(liveClientPriceMesa) : '$ 0'} 
+                                  className="bg-muted font-bold text-primary" 
+                                />
+                                <p className="text-[10px] text-muted-foreground mt-1">
+                                  Tarifa de servicio en mesa.
+                                </p>
+                              </div>
+                            </>
+                          ) : (
                             <div>
-                              <Label htmlFor="clientPriceDom">Precio Cliente (Domicilio)</Label>
+                              <Label htmlFor="clientPrice">Precio final al cliente</Label>
                               <Input 
-                                id="clientPriceDom" 
+                                id="clientPrice" 
                                 type="text" 
                                 readOnly 
                                 disabled 
@@ -387,39 +422,10 @@ export default function ProductForm({ product, onSave, onCancel, imageLimit, pla
                                 className="bg-muted font-bold text-primary" 
                               />
                               <p className="text-[10px] text-muted-foreground mt-1">
-                                Tarifa de servicio en domicilio.
+                                Tu plan incluye el servicio por mensualidad. Sin comisiones.
                               </p>
                             </div>
-                            <div>
-                              <Label htmlFor="clientPriceMesa">Precio Cliente (Mesa QR)</Label>
-                              <Input 
-                                id="clientPriceMesa" 
-                                type="text" 
-                                readOnly 
-                                disabled 
-                                value={liveClientPriceMesa > 0 ? new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(liveClientPriceMesa) : '$ 0'} 
-                                className="bg-muted font-bold text-primary" 
-                              />
-                              <p className="text-[10px] text-muted-foreground mt-1">
-                                Tarifa de servicio en mesa.
-                              </p>
-                            </div>
-                          </>
-                        ) : (
-                          <div>
-                            <Label htmlFor="clientPrice">Precio final al cliente</Label>
-                            <Input 
-                              id="clientPrice" 
-                              type="text" 
-                              readOnly 
-                              disabled 
-                              value={liveClientPriceDom > 0 ? new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(liveClientPriceDom) : '$ 0'} 
-                              className="bg-muted font-bold text-primary" 
-                            />
-                            <p className="text-[10px] text-muted-foreground mt-1">
-                              Tu plan incluye el servicio por mensualidad. Sin comisiones.
-                            </p>
-                          </div>
+                          )
                         )}
                         <div>
                             <Label htmlFor="stock">Stock</Label>

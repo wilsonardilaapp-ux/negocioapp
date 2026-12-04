@@ -63,15 +63,22 @@ export async function getSuggestion(input: SuggestionInput): Promise<SuggestionO
 
     const suggestedDoc = await firestore.doc(`businesses/${businessId}/products/${bestRule.suggestedItem}`).get();
     
-    if (suggestedDoc.exists) {
-      const suggestion: SuggestionOutput = {
-        suggestedProduct: { ...suggestedDoc.data(), id: suggestedDoc.id } as Product,
-        suggestionType: bestRule.suggestionType,
-        reason: 'Sugerencia especial para ti',
-        ruleId: bestRule.id,
-      };
-      console.log('🔴 [DEBUG getSuggestion RESULT]:', suggestion);
-      return suggestion;
+    if (suggestedDoc.exists && bestRule.suggestedItem !== triggerId) {
+      const rawData = suggestedDoc.data() as Record<string, any> | undefined;
+      const isProductActive = rawData && rawData.active !== false && rawData.isActive !== false;
+      const hasValidName = typeof rawData?.name === 'string' && rawData.name.trim().length > 0;
+      const hasValidPrice = typeof rawData?.price === 'number' && Number.isFinite(rawData.price) && rawData.price > 0;
+
+      if (isProductActive && hasValidName && hasValidPrice) {
+        const suggestion: SuggestionOutput = {
+          suggestedProduct: { ...rawData, id: suggestedDoc.id } as Product,
+          suggestionType: bestRule.suggestionType,
+          reason: 'Sugerencia especial para ti',
+          ruleId: bestRule.id,
+        };
+        console.log('🔴 [DEBUG getSuggestion RESULT]:', suggestion);
+        return suggestion;
+      }
     }
 
     return createEmptyResponse();

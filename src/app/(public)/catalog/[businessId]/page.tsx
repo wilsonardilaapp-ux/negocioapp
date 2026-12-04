@@ -31,6 +31,8 @@ import { PublicMenuChatWidget } from '@/components/public-menu-chatbot/PublicMen
 import { useToast } from '@/hooks/use-toast';
 import { promotionService } from '@/services/promotion-service';
 import { couponService } from '@/services/coupon-service';
+import { getVisibleCatalogCoupons } from '@/actions/public-coupons';
+import { computeOrderSubtotalForCoupons } from '@/services/chat-order-service';
 import { useSubscription } from '@/hooks/useSubscription';
 import { saveAttribution } from '@/lib/tracking/attribution';
 import { registerCatalogVisit } from '@/lib/tracking/catalog-visit';
@@ -215,18 +217,12 @@ function CatalogPageContent({ params }: CatalogPageProps) {
                 const businessRef = doc(firestore, 'businesses', businessId);
                 const publicCatalogRef = doc(firestore, 'businesses', businessId, 'publicData', 'catalog');
                 const paymentSettingsRef = doc(firestore, 'paymentSettings', businessId);
-                const couponsQuery = query(
-                    collection(firestore, 'cupones'),
-                    where('businessId', '==', businessId),
-                    where('activo', '==', true)
-                );
-                
                 const hybridPlansRef = collection(firestore, 'hybrid_plans');
                 const productsSubcollectionRef = collection(firestore, 'businesses', businessId, 'products');
-                const [catalogSnap, paymentSnap, couponsSnap, businessSnap, hybridPlansSnap, productsSubSnap] = await Promise.all([
+                const [catalogSnap, paymentSnap, visibleCoupons, businessSnap, hybridPlansSnap, productsSubSnap] = await Promise.all([
                     getDoc(publicCatalogRef),
                     getDoc(paymentSettingsRef),
-                    getDocs(couponsQuery),
+                    getVisibleCatalogCoupons(businessId),
                     getDoc(businessRef),
                     getDocs(hybridPlansRef),
                     getDocs(productsSubcollectionRef),
@@ -252,7 +248,7 @@ function CatalogPageContent({ params }: CatalogPageProps) {
                     headerConfig: data.headerConfig as LandingHeaderConfigData,
                     products: finalProducts,
                     promotions: (data.promotions as Promotion[]) || [],
-                    coupons: couponsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Coupon)),
+                    coupons: visibleCoupons,
                     paymentSettings: paymentSnap.exists() ? (paymentSnap.data() as PaymentSettings) : null,
                     resolvedBusinessId: businessId,
                     business: businessData,
@@ -322,8 +318,7 @@ function CatalogPageContent({ params }: CatalogPageProps) {
 
     const handleAddToCart = (rawProduct: Product, quantity: number) => {
         const effectiveBase = rawProduct.basePrice ?? rawProduct.price;
-        const effectiveClient = calcularPrecioCliente(effectiveBase, pricingContext);
-        const product: Product = { ...rawProduct, price: effectiveClient, basePrice: effectiveBase };
+        const product: Product = { ...rawProduct, price: effectiveBase, basePrice: effectiveBase };
         const discountInfo = promotionService.calculateDiscountedPrice(product, pageData.promotions || []);
         
         let appliedPromotion = undefined;
@@ -415,19 +410,16 @@ function CatalogPageContent({ params }: CatalogPageProps) {
         });
     }, []);
 
-    const handleApplyCouponFromChat = async (code: string): Promise<{ success: boolean, message?: string }> => {
+    const handleApplyCouponFromChat = async (code: string): Promise<{ success: boolean; message?: string; coupon?: Coupon }> => {
         if (!pageData.resolvedBusinessId) return { success: false, message: 'Identidad del negocio no resuelta.' };
         
-        const subtotal = cartItems.reduce((sum, item) => {
-            const unitPrice = item.appliedPromotion?.discountedPrice ?? item.price;
-            return sum + (unitPrice * item.quantity);
-        }, 0);
+        const subtotal = computeOrderSubtotalForCoupons(cartItems, pricingContext);
 
         try {
             const result = await couponService.validateCoupon(pageData.resolvedBusinessId, code, subtotal);
             if (result.success && result.coupon) {
                 setAppliedCoupon(result.coupon);
-                return { success: true };
+                return { success: true, coupon: result.coupon };
             }
             return { success: false, message: result.error };
         } catch (e) {
@@ -801,8 +793,17 @@ function CatalogPageContent({ params }: CatalogPageProps) {
             <PublicMenuChatWidget 
                 businessId={pageData.resolvedBusinessId!} 
                 products={pageData.products || []}
+                cartItems={cartItems}
                 onAddToCart={handleAddToCart}
+                onClearCart={() => setCartItems([])}
                 onApplyCoupon={handleApplyCouponFromChat}
+                businessInfo={pageData.headerConfig?.businessInfo || null}
+                paymentSettings={pageData.paymentSettings}
+                planContext={pricingContext}
+                channel={activeCanal}
+                origin={orderOrigin}
+                appliedCoupon={appliedCoupon}
+                promotions={pageData.promotions || []}
             />
         </div>
     );

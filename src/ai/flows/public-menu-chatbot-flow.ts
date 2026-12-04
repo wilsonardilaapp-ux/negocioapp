@@ -23,6 +23,9 @@ import { getAIConfig } from './chat-flow';
 import type { BookingService } from '@/models/booking';
 import type { Coupon } from '@/models/coupon';
 import type { Promotion } from '@/models/promotion';
+import type { HybridPlan } from '@/models/hybrid-plan';
+import { calcularPrecioCliente, DEFAULT_SERVICE_FEE_RATE, type PricingContext } from '@/constants/pricingPlans';
+import { getSuggestion } from './suggestion-flow';
 
 function calculateEndTimeInternal(startTime: string, duration: number): string {
     const [h, m] = startTime.split(':').map(Number);
@@ -71,25 +74,77 @@ export const publicMenuChatbotFlow = ai.defineFlow(
       // --- CAPA 2: CONOCIMIENTO DEL NEGOCIO (Catálogo, Servicios, Cupones y Promociones) ---
       const todayISO = new Date().toISOString().split('T')[0];
       
-      const [businessSnap, catalogSnap, servicesSnap, couponsSnap, promosSnap] = await Promise.all([
+      const [businessSnap, catalogSnap, productsSubSnap, hybridPlansSnap, servicesSnap, couponsSnap, promosSnap] = await Promise.all([
           db.collection('businesses').doc(businessId).get(),
           db.collection(`businesses/${businessId}/publicData`).doc('catalog').get(),
+          db.collection(`businesses/${businessId}/products`).get(),
+          db.collection('hybrid_plans').get(),
           db.collection(`businesses/${businessId}/bookingServices`).where('isActive', '==', true).get(),
           db.collection('cupones').where('businessId', '==', businessId).where('activo', '==', true).get(),
           db.collection('promotions').where('companyId', '==', businessId).where('isActive', '==', true).get()
       ]);
 
       const bData = businessSnap.data();
-      const products = catalogSnap.data()?.products || [];
+      const subcollectionProducts = productsSubSnap.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+      const products = subcollectionProducts.length > 0 ? subcollectionProducts : (catalogSnap.data()?.products || []);
       const services = servicesSnap.docs.map(doc => ({ ...doc.data(), id: doc.id } as BookingService));
       
       const coupons = couponsSnap.docs.map(doc => ({ ...doc.data(), id: doc.id } as Coupon))
-        .filter(c => c.fechaVencimiento >= todayISO);
+        .filter(c => c.fechaVencimiento >= todayISO && c.showInCouponsTab !== false);
       
       const promos = promosSnap.docs.map(doc => ({ ...doc.data(), id: doc.id } as Promotion))
         .filter(p => p.validUntil >= todayISO);
 
-      const formattedCatalog = products.map((p: any) => `- ${p.name} (ID: ${p.id}): $${p.price}`).join('\n');
+      const hybridPlansList = hybridPlansSnap.docs.map(d => ({ ...d.data(), id: d.id } as HybridPlan));
+      const planKey = String(bData?.planName || '').toLowerCase().trim();
+      const matchedPlan = hybridPlansList.find(p =>
+        (p.id && p.id.toLowerCase() === planKey) ||
+        (p.name && p.name.toLowerCase().trim() === planKey) ||
+        (p.slug && p.slug.toLowerCase().trim() === planKey)
+      ) || null;
+      const activeCanal = input.channel === 'mesa' ? 'mesa' : 'domicilio';
+      const pricingContext: PricingContext = {
+        planType: bData?.planType || (matchedPlan ? 'hibrido' : 'fijo'),
+        planName: bData?.planName || matchedPlan?.name,
+        planSlug: (bData as any)?.planSlug || matchedPlan?.slug,
+        comisionRate: matchedPlan?.pricePerOrder,
+        tableCommissionRate: matchedPlan?.tableCommissionRate,
+        serviceFeeRate: (bData as any)?.serviceFeeRate ?? matchedPlan?.pricePerOrder ?? DEFAULT_SERVICE_FEE_RATE,
+        channel: activeCanal,
+      };
+
+      const getFinalClientPrice = (p: any): number => {
+        const basePrice = Number(p.basePrice ?? p.price) || 0;
+        const applicablePromo = promos.find(pr =>
+          pr.isActive &&
+          (pr.type === 'percentage' || pr.type === 'fixed') &&
+          (
+            pr.applicableTo === 'all_catalog' ||
+            (pr.applicableTo === 'specific_item' && pr.itemId === p.id) ||
+            (pr.applicableTo === 'category' && (pr.categoryName || '').trim().toLowerCase() === String(p.category || '').trim().toLowerCase())
+          )
+        );
+        if (!applicablePromo) return basePrice;
+        if (applicablePromo.type === 'percentage') return Math.round(basePrice * (1 - applicablePromo.discountValue / 100));
+        if (applicablePromo.type === 'fixed') return Math.round(Math.max(0, basePrice - applicablePromo.discountValue));
+        return basePrice;
+      };
+
+      const formatPriceCOP = (val: number) =>
+        new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(val);
+
+      const formattedCatalog = products.map((p: any) => {
+        const finalPrice = getFinalClientPrice(p);
+        return `- ${p.name} (ID: ${p.id}): ${formatPriceCOP(finalPrice)}`;
+      }).join('\n');
+
+      const formattedCart = (input.cartItems && input.cartItems.length > 0)
+        ? input.cartItems.map(item => `- ${item.quantity} x ${item.name} (ID: ${item.productId}): ${formatPriceCOP(item.unitPrice)} c/u`).join('\n')
+        : 'El carrito está VACÍO.';
+      const formattedPayments = (input.enabledPaymentMethods && input.enabledPaymentMethods.length > 0)
+        ? input.enabledPaymentMethods.join(', ')
+        : 'Consultar opciones disponibles';
+      const activeCouponLine = input.appliedCouponCode ? `Cupón aplicado actualmente en el carrito: ${input.appliedCouponCode}` : 'Sin cupón aplicado aún.';
       const formattedServices = services.map((s: BookingService) => `- ${s.name}: $${s.price} (${s.durationMinutes} min)`).join('\n');
       
       const formattedCoupons = coupons.map(c => `- Código: ${c.codigo} | Descuento: ${c.tipo === 'porcentaje' ? c.valor + '%' : '$' + c.valor} | Mínimo: $${c.montoMinimo}`).join('\n');
@@ -127,8 +182,15 @@ FECHA ACTUAL: ${todayISO}.
 SERVICIOS DISPONIBLES:
 ${formattedServices}
 
-CATÁLOGO DE PRODUCTOS:
+CATÁLOGO DE PRODUCTOS (Precios finales reales que ve el cliente):
 ${formattedCatalog}
+
+ESTADO ACTUAL DEL CARRITO REAL DEL CLIENTE:
+${formattedCart}
+${activeCouponLine}
+
+MÉTODOS DE PAGO HABILITADOS DEL NEGOCIO (Usa SOLO estos):
+${formattedPayments}
 
 CUPONES DE DESCUENTO ACTIVOS (Solo estos son reales):
 ${formattedCoupons || 'No hay cupones activos hoy.'}
@@ -149,7 +211,16 @@ REGLAS DE INTERACCIÓN:
    - Usa **negritas** para resaltar nombres de productos y precios.
    - Usa listas con guiones para desgloses.
    - Usa saltos de línea (\n) para separar conceptos claramente. NUNCA envíes párrafos largos comprimidos si estás listando precios o ahorros.
-7. NUNCA inventes códigos ni porcentajes que no estén en la lista.`;
+7. NUNCA inventes códigos ni porcentajes que no estén en la lista.
+8. SUGERENCIAS DE PRODUCTOS: No sugieras productos adicionales ni emitas campos de sugerencia. Solo puedes ofrecer una sugerencia si el sistema te entrega explícitamente una sugerencia válida proveniente de una regla activa.
+9. CARRITO Y PEDIDOS DE PRODUCTOS (ACCIÓN REAL OBLIGATORIA):
+   - Si el cliente pide, solicita o quiere agregar un producto del catálogo al pedido/carrito (ej. "hazme un pedido de...", "agrega...", "quiero..."), emite siempre al final:
+     [ADD_TO_CART: {"productId":"ID_DEL_PRODUCTO","quantity":1}]
+   - Cada vez que el cliente proporcione datos para el pedido (nombre, teléfono, tipo de entrega, dirección o método de pago) o quiera finalizarlo/confirmarlo, emite al final:
+     [CREATE_ORDER: {"customerName":"...","customerPhone":"...","tipoEntrega":"domicilio|recoger_en_tienda","customerAddress":"...","paymentMethod":"..."}]
+     (Incluye los datos ya conocidos de la conversación y deja "" en los que falten; NUNCA inventes datos ni métodos de pago fuera de la lista habilitada).
+   - REGLA DE CÁLCULO ÚNICO: NUNCA calcules descuentos en pesos, subtotales, envío, IVA, tarifa de servicio ni totales finales en tu texto (el motor oficial del sistema adjuntará automáticamente el desglose exacto calculado con el carrito real).
+   - Nunca afirmes haber agregado al carrito, registrado o finalizado un pedido sin que el sistema te confirme el éxito de esa acción. Si faltan datos (nombre, teléfono, entrega o método de pago), pídelos antes de finalizar. No inventes estados.`;
 
       let rawAnswer = '';
       let lastError = null;
@@ -234,7 +305,100 @@ REGLAS DE INTERACCIÓN:
         } catch (e) {}
       }
 
-      return { answer: rawAnswer, source: 'ai_generated', detectedProductId, detectedCouponCode };
+      // Detección de Agregar al Carrito
+      const addToCartRegex = /\[ADD_TO_CART:\s*(\{[\s\S]*?\})\s*\]/i;
+      const addToCartMatch = rawAnswer.match(addToCartRegex);
+      let cartAction: PublicMenuChatbotOutput['cartAction'] = undefined;
+      if (addToCartMatch && addToCartMatch[1]) {
+        try {
+          const parsed = JSON.parse(addToCartMatch[1]);
+          if (parsed.productId) {
+            cartAction = {
+              type: 'add',
+              productId: String(parsed.productId).trim(),
+              quantity: Math.max(1, Math.floor(Number(parsed.quantity) || 1)),
+            };
+          }
+          rawAnswer = rawAnswer.replace(new RegExp(addToCartRegex.source, 'gi'), '').trim();
+        } catch (e) {}
+      }
+
+      // Red de seguridad: si expresó intención de pedir/agregar un producto detectado y el LLM omitió [ADD_TO_CART]
+      const wantsOrderOrAdd = /\b(hazme un pedido|hacer un pedido|quiero pedir|agrega|agregar|añade|añadir|comprar|dame|llevo|pedir)\b/i.test(lowQuestion);
+      if (!cartAction && detectedProductId && wantsOrderOrAdd) {
+        cartAction = { type: 'add', productId: detectedProductId, quantity: 1 };
+      }
+
+      // Detección de Finalizar/Crear Pedido
+      const createOrderRegex = /\[CREATE_ORDER:\s*(\{[\s\S]*?\})\s*\]/i;
+      const createOrderMatch = rawAnswer.match(createOrderRegex);
+      let orderAction: PublicMenuChatbotOutput['orderAction'] = undefined;
+      if (createOrderMatch && createOrderMatch[1]) {
+        try {
+          const parsed = JSON.parse(createOrderMatch[1]);
+          orderAction = {
+            type: 'create_order',
+            customerName: parsed.customerName ? String(parsed.customerName).trim() : undefined,
+            customerPhone: parsed.customerPhone ? String(parsed.customerPhone).trim() : undefined,
+            tipoEntrega: (parsed.tipoEntrega === 'domicilio' || parsed.tipoEntrega === 'recoger_en_tienda')
+              ? parsed.tipoEntrega
+              : undefined,
+            customerAddress: parsed.customerAddress ? String(parsed.customerAddress).trim() : undefined,
+            paymentMethod: parsed.paymentMethod ? String(parsed.paymentMethod).trim() : undefined,
+            notes: parsed.notes ? String(parsed.notes).trim() : undefined,
+          };
+          rawAnswer = rawAnswer.replace(new RegExp(createOrderRegex.source, 'gi'), '').trim();
+        } catch (e) {}
+      }
+
+      // Red de seguridad: si el usuario pidió explícitamente finalizar el pedido
+      const wantsToFinalize = /\b(finalizar|finaliza|confirmar pedido|confirmo el pedido|terminar pedido|completar pedido)\b/i.test(lowQuestion);
+      if (!orderAction && wantsToFinalize) {
+        orderAction = { type: 'create_order' };
+      }
+
+      // Guardrail anti-alucinación: limpiar afirmaciones prematuras de éxito si el sistema aún debe validar/ejecutar
+      const falseSuccessRegex = /(pedido\s+(finalizado|confirmado|registrado|creado)|he\s+finalizado\s+tu\s+pedido|tu\s+pedido\s+ha\s+sido\s+(registrado|confirmado|finalizado)|agregado\s+a\s+tu\s+carrito|agrego\s+a\s+tu\s+carrito)/i;
+      if (falseSuccessRegex.test(rawAnswer) && !orderAction && !cartAction) {
+        rawAnswer = 'Para gestionar tu pedido necesito confirmar primero los productos en tu carrito y tus datos reales (nombre, teléfono y tipo de entrega). ¿Qué producto deseas agregar o qué datos me confirmas?';
+      }
+
+      let suggestion: PublicMenuChatbotOutput['suggestion'] = undefined;
+      if (detectedProductId) {
+        try {
+          const ruleSuggestion = await getSuggestion({ businessId, productId: detectedProductId });
+          if (
+            ruleSuggestion &&
+            ruleSuggestion.ruleId &&
+            ruleSuggestion.suggestionType !== 'none' &&
+            ruleSuggestion.suggestedProduct &&
+            typeof ruleSuggestion.suggestedProduct.id === 'string' &&
+            ruleSuggestion.suggestedProduct.id.trim().length > 0 &&
+            typeof ruleSuggestion.suggestedProduct.name === 'string' &&
+            ruleSuggestion.suggestedProduct.name.trim().length > 0 &&
+            typeof ruleSuggestion.suggestedProduct.price === 'number' &&
+            Number.isFinite(ruleSuggestion.suggestedProduct.price) &&
+            ruleSuggestion.suggestedProduct.price > 0
+          ) {
+            suggestion = {
+              suggestedProductId: ruleSuggestion.suggestedProduct.id,
+              suggestionType: ruleSuggestion.suggestionType,
+              reason: ruleSuggestion.reason || `Combo recomendado con ${ruleSuggestion.suggestedProduct.name}`,
+              ruleId: ruleSuggestion.ruleId,
+            };
+          }
+        } catch (e) {}
+      }
+
+      return {
+        answer: rawAnswer,
+        source: 'ai_generated',
+        detectedProductId,
+        detectedCouponCode,
+        ...(cartAction ? { cartAction } : {}),
+        ...(orderAction ? { orderAction } : {}),
+        ...(suggestion ? { suggestion } : {}),
+      };
 
     } catch (error: any) {
       return { answer: "Lo siento, tuve un inconveniente al procesar tu consulta.", source: 'fallback' };
